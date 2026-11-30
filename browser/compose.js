@@ -16,11 +16,9 @@
  * `forPrint` produces the same document for the browser's print pipeline instead of for review: no annotation
  * script, a print stylesheet, and a title that becomes the suggested PDF file name.
  */
-
 export const MESSAGE_SOURCE = "artifact";
-
 /** The review surface's own script, injected into the artifact after its content. */
-const ANNOTATION_SCRIPT = String.raw`(function () {
+const ANNOTATION_SCRIPT = String.raw `(function () {
   var HOVER = "data-review-hover";
   var on = true;
   var lastHover = null;
@@ -142,26 +140,23 @@ const ANNOTATION_SCRIPT = String.raw`(function () {
 
   post({ type: "ready", title: String(document.title || "") });
 })();`;
-
 function escapeScript(text) {
-  return text.replace(/<\/script/giu, "<\\/script");
+    return text.replace(/<\/script/giu, "<\\/script");
 }
-
 function escapeStyle(text) {
-  return text.replace(/<\/style/giu, "<\\/style");
+    return text.replace(/<\/style/giu, "<\\/style");
 }
-
 function escapeHtml(text) {
-  return text.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;").replace(/"/gu, "&quot;");
+    return text.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;").replace(/"/gu, "&quot;");
 }
-
 /** Insert markup at the end of the head, so a print style wins over the artifact's own sheets. */
 function appendToHead(document, markup) {
-  if (/<\/head>/iu.test(document)) return document.replace(/<\/head>/iu, `${markup}\n</head>`);
-  if (/<head\b[^>]*>/iu.test(document)) return document.replace(/<head\b[^>]*>/iu, (match) => `${match}\n${markup}`);
-  return `${markup}\n${document}`;
+    if (/<\/head>/iu.test(document))
+        return document.replace(/<\/head>/iu, `${markup}\n</head>`);
+    if (/<head\b[^>]*>/iu.test(document))
+        return document.replace(/<head\b[^>]*>/iu, (match) => `${match}\n${markup}`);
+    return `${markup}\n${document}`;
 }
-
 /**
  * Print rules. The page keeps its own padding as the page margin, the paper margin is zero so the artifact's
  * background reaches the edge, and colours print as designed instead of being dropped as decoration. Entrance
@@ -177,145 +172,132 @@ const PRINT_STYLE = `
   tr, img, svg, pre, blockquote, figure, table, .card, .note, .diagram { break-inside: avoid; }
 }
 `;
-
 /** Turn `./x.css` beside the artifact into a workspace-relative path, or undefined when it is not local. */
 function localPathFor(reference, directory) {
-  if (typeof reference !== "string") return undefined;
-  const trimmed = reference.trim();
-  if (trimmed === "" || trimmed.startsWith("#")) return undefined;
-  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/)/iu.test(trimmed)) return undefined;
-  const relative = trimmed.replace(/^\.\//u, "");
-  return directory === "" ? relative : `${directory}/${relative}`;
+    if (typeof reference !== "string")
+        return undefined;
+    const trimmed = reference.trim();
+    if (trimmed === "" || trimmed.startsWith("#"))
+        return undefined;
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/)/iu.test(trimmed))
+        return undefined;
+    const relative = trimmed.replace(/^\.\//u, "");
+    return directory === "" ? relative : `${directory}/${relative}`;
 }
-
 function attributesOf(tag) {
-  const attributes = new Map();
-  const pattern = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+)/gu;
-  let match = pattern.exec(tag);
-  while (match !== null) {
-    attributes.set(match[1].toLowerCase(), match[2].replace(/^["']|["']$/gu, ""));
-    match = pattern.exec(tag);
-  }
-  return attributes;
+    const attributes = new Map();
+    const pattern = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+)/gu;
+    let match = pattern.exec(tag);
+    while (match !== null) {
+        attributes.set(match[1].toLowerCase(), match[2].replace(/^["']|["']$/gu, ""));
+        match = pattern.exec(tag);
+    }
+    return attributes;
 }
-
 function directoryOf(path) {
-  const index = path.lastIndexOf("/");
-  return index === -1 ? "" : path.slice(0, index);
+    const index = path.lastIndexOf("/");
+    return index === -1 ? "" : path.slice(0, index);
 }
-
-/**
- * Build the srcdoc for one artifact.
- *
- * @param {object} input
- * @param {string} input.html the artifact source read from disk
- * @param {string} input.path the artifact's workspace-relative path
- * @param {{ readFile: (path: string) => Promise<{ content: string }>, previewUrl?: (path: string) => string }} files
- * @param {boolean} [input.forPrint] build the print copy rather than the review surface
- * @param {string} [input.title] document title for the print copy, which the print dialog suggests as a name
- * @returns {Promise<{ document: string, images: string[], sheets: string[], warnings: string[] }>}
- */
-export async function composeArtifactDocument({ html, path, files, forPrint = false, title }) {
-  const directory = directoryOf(path);
-  const warnings = [];
-  const images = [];
-  const sheets = [];
-  const imageOrigins = new Set();
-
-  let document = String(html);
-
-  const linkPattern = /<link\b[^>]*>/giu;
-  const links = document.match(linkPattern) ?? [];
-  for (const link of links) {
-    const attributes = attributesOf(link);
-    const rel = (attributes.get("rel") ?? "").toLowerCase();
-    if (!rel.split(/\s+/u).includes("stylesheet")) continue;
-    const assetPath = localPathFor(attributes.get("href"), directory);
-    if (assetPath === undefined) {
-      warnings.push(`Remote stylesheet left unloaded: ${attributes.get("href") ?? "unknown"}`);
-      document = document.replace(link, "");
-      continue;
+/** Build the srcdoc for one artifact. */
+export async function composeArtifactDocument(input) {
+    const { html, path, files, forPrint = false, title } = input;
+    const directory = directoryOf(path);
+    const warnings = [];
+    const images = [];
+    const sheets = [];
+    const imageOrigins = new Set();
+    let document = String(html);
+    const linkPattern = /<link\b[^>]*>/giu;
+    const links = document.match(linkPattern) ?? [];
+    for (const link of links) {
+        const attributes = attributesOf(link);
+        const rel = (attributes.get("rel") ?? "").toLowerCase();
+        if (!rel.split(/\s+/u).includes("stylesheet"))
+            continue;
+        const assetPath = localPathFor(attributes.get("href"), directory);
+        if (assetPath === undefined) {
+            warnings.push(`Remote stylesheet left unloaded: ${attributes.get("href") ?? "unknown"}`);
+            document = document.replace(link, "");
+            continue;
+        }
+        try {
+            const file = await files.readFile(assetPath);
+            document = document.replace(link, `<style>\n${escapeStyle(file.content)}\n</style>`);
+            sheets.push(assetPath);
+        }
+        catch {
+            warnings.push(`Stylesheet not readable: ${assetPath}`);
+            document = document.replace(link, "");
+        }
     }
-    try {
-      const file = await files.readFile(assetPath);
-      document = document.replace(link, `<style>\n${escapeStyle(file.content)}\n</style>`);
-      sheets.push(assetPath);
-    } catch (error) {
-      warnings.push(`Stylesheet not readable: ${assetPath}`);
-      document = document.replace(link, "");
+    const imagePattern = /<img\b[^>]*>/giu;
+    const imageTags = document.match(imagePattern) ?? [];
+    for (const tag of imageTags) {
+        const attributes = attributesOf(tag);
+        const src = attributes.get("src");
+        const assetPath = localPathFor(src, directory);
+        if (assetPath === undefined)
+            continue;
+        if (typeof files.previewUrl !== "function") {
+            warnings.push(`Image left unloaded: ${assetPath}`);
+            continue;
+        }
+        const url = files.previewUrl(assetPath);
+        try {
+            imageOrigins.add(new URL(url, window.location.href).origin);
+        }
+        catch {
+            warnings.push(`Image URL not understood: ${assetPath}`);
+            continue;
+        }
+        document = document.replace(tag, tag.replace(/\bsrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/iu, `src="${url}"`));
+        images.push(assetPath);
     }
-  }
-
-  const imagePattern = /<img\b[^>]*>/giu;
-  const imageTags = document.match(imagePattern) ?? [];
-  for (const tag of imageTags) {
-    const attributes = attributesOf(tag);
-    const src = attributes.get("src");
-    const assetPath = localPathFor(src, directory);
-    if (assetPath === undefined) continue;
-    if (typeof files.previewUrl !== "function") {
-      warnings.push(`Image left unloaded: ${assetPath}`);
-      continue;
+    const imageSources = ["data:", "blob:", ...imageOrigins].join(" ");
+    const policy = [
+        "default-src 'none'",
+        "script-src 'unsafe-inline'",
+        "style-src 'unsafe-inline'",
+        "font-src data:",
+        `img-src ${imageSources}`,
+        "base-uri 'none'",
+        "form-action 'none'",
+    ].join("; ");
+    const policyTag = `<meta http-equiv="Content-Security-Policy" content="${policy}">`;
+    if (/<head\b[^>]*>/iu.test(document)) {
+        document = document.replace(/<head\b[^>]*>/iu, (match) => `${match}\n${policyTag}`);
     }
-    const url = files.previewUrl(assetPath);
-    try {
-      imageOrigins.add(new URL(url, window.location.href).origin);
-    } catch (error) {
-      warnings.push(`Image URL not understood: ${assetPath}`);
-      continue;
+    else {
+        document = `${policyTag}\n${document}`;
     }
-    document = document.replace(tag, tag.replace(/\bsrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/iu, `src="${url}"`));
-    images.push(assetPath);
-  }
-
-  const imageSources = ["data:", "blob:", ...imageOrigins].join(" ");
-  const policy = [
-    "default-src 'none'",
-    "script-src 'unsafe-inline'",
-    "style-src 'unsafe-inline'",
-    "font-src data:",
-    `img-src ${imageSources}`,
-    "base-uri 'none'",
-    "form-action 'none'",
-  ].join("; ");
-  const policyTag = `<meta http-equiv="Content-Security-Policy" content="${policy}">`;
-
-  if (/<head\b[^>]*>/iu.test(document)) {
-    document = document.replace(/<head\b[^>]*>/iu, (match) => `${match}\n${policyTag}`);
-  } else {
-    document = `${policyTag}\n${document}`;
-  }
-
-  if (forPrint) {
-    // The print copy is only read by the print pipeline: it carries no review script and no hover styles.
-    if (typeof title === "string" && title !== "") {
-      const titleTag = `<title>${escapeHtml(title)}</title>`;
-      document = /<title\b[^>]*>[\s\S]*?<\/title>/iu.test(document)
-        ? document.replace(/<title\b[^>]*>[\s\S]*?<\/title>/iu, titleTag)
-        : appendToHead(document, titleTag);
+    if (forPrint) {
+        // The print copy is only read by the print pipeline: it carries no review script and no hover styles.
+        if (typeof title === "string" && title !== "") {
+            const titleTag = `<title>${escapeHtml(title)}</title>`;
+            document = /<title\b[^>]*>[\s\S]*?<\/title>/iu.test(document)
+                ? document.replace(/<title\b[^>]*>[\s\S]*?<\/title>/iu, titleTag)
+                : appendToHead(document, titleTag);
+        }
+        document = appendToHead(document, `<style>\n${PRINT_STYLE}</style>`);
+        return { document, images, sheets, warnings };
     }
-    document = appendToHead(document, `<style>\n${PRINT_STYLE}</style>`);
+    const scriptTag = `<script>${escapeScript(ANNOTATION_SCRIPT)}</script>`;
+    if (/<\/body>/iu.test(document)) {
+        document = document.replace(/<\/body>/iu, `${scriptTag}\n</body>`);
+    }
+    else {
+        document += `\n${scriptTag}`;
+    }
     return { document, images, sheets, warnings };
-  }
-
-  const scriptTag = `<script>${escapeScript(ANNOTATION_SCRIPT)}</script>`;
-  if (/<\/body>/iu.test(document)) {
-    document = document.replace(/<\/body>/iu, `${scriptTag}\n</body>`);
-  } else {
-    document += `\n${scriptTag}`;
-  }
-
-  return { document, images, sheets, warnings };
 }
-
 /** The text one comment contributes to the chat message. */
 export function feedbackText(comments, artifactPath) {
-  const lines = [`Review comments on ${artifactPath}`, ""];
-  comments.forEach((comment, index) => {
-    const anchor = comment.kind === "text" ? `"${comment.excerpt}"` : `${comment.selector}`;
-    const tag = comment.kind === "text" ? `text in ${comment.tag}` : `<${comment.tag}>`;
-    lines.push(`${index + 1}. ${tag} ${anchor}`);
-    lines.push(`   ${comment.comment}`);
-  });
-  return lines.join("\n");
+    const lines = [`Review comments on ${artifactPath}`, ""];
+    comments.forEach((comment, index) => {
+        const anchor = comment.kind === "text" ? `"${comment.excerpt}"` : `${comment.selector}`;
+        const tag = comment.kind === "text" ? `text in ${comment.tag}` : `<${comment.tag}>`;
+        lines.push(`${index + 1}. ${tag} ${anchor}`);
+        lines.push(`   ${comment.comment}`);
+    });
+    return lines.join("\n");
 }

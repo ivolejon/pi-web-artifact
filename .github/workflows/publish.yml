@@ -40,7 +40,17 @@ jobs:
 
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: npm run check
       - run: npm test
+
+      # A release must not publish a browser/ that its source never produced.
+      - name: Check the committed build matches src
+        run: |
+          if [ -n "$(git status --porcelain -- browser/)" ]; then
+            git status --short -- browser/
+            echo "::error::browser/ does not match src/; run npm run build and commit the result"
+            exit 1
+          fi
 
       - name: Pack the npm tarball
         run: |

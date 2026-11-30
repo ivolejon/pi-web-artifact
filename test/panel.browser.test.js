@@ -280,3 +280,72 @@ test("binds to one conversation at a time and shows a notice without one", async
   assert.equal(await panel.locator('button:text-is("Save PDF")').isDisabled(), true);
   assert.deepEqual(none.errors, []);
 });
+
+test("activates the built plugin entry and registers its Artifact tab", async (t) => {
+  const context = await browser.newContext();
+  t.after(async () => {
+    await context.close();
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${baseUrl}${HARNESS}`, { waitUntil: "load" });
+
+  // The entry is the file the host loads, so it is imported and activated the way the host does it.
+  const shape = await page.evaluate(async () => {
+    const { default: plugin } = await import("/browser/pi-web-plugin.js");
+    const tag = (strings, ...values) => ({ strings, values });
+    const result = await plugin.activate({
+      apiVersion: 5,
+      pluginId: "artifact",
+      runtimePluginId: "artifact",
+      html: tag,
+      svg: tag,
+      signal: new AbortController().signal,
+      lifetimeSignal: new AbortController().signal,
+    });
+    // An older host that does not publish the stylesheet capability starts the plugin without it.
+    result.start?.({
+      capabilities: {
+        resolve: () => {
+          throw new Error("not provided");
+        },
+      },
+      signal: new AbortController().signal,
+    });
+    const panel = result.contributions.workspacePanels[0];
+    const label = result.contributions.workspaceLabels[0];
+    const action = result.contributions.actions[0];
+    const render = panel.render({
+      state: { selectedSession: { id: "session-1" } },
+      navigation: { query: {}, set: () => {} },
+    });
+    result.dispose?.(new AbortController().signal);
+    return {
+      apiVersion: plugin.apiVersion,
+      name: plugin.name,
+      panelId: panel.id,
+      panelTitle: panel.title,
+      labelId: label.id,
+      actionId: action.id,
+      elementDefined: customElements.get("artifact-panel") !== undefined,
+      renderTag: render.strings.join("|"),
+      rendersContext: render.values[0]?.state?.selectedSession?.id === "session-1",
+      rendersWithoutIntegration: render.values[1] === undefined,
+    };
+  });
+
+  assert.deepEqual(shape, {
+    apiVersion: 5,
+    name: "Artifact review",
+    panelId: "workspace.artifact",
+    panelTitle: "Artifact",
+    labelId: "artifact.context",
+    actionId: "artifact.open",
+    elementDefined: true,
+    renderTag: "<artifact-panel .context=| .stylesheetIntegration=|></artifact-panel>",
+    rendersContext: true,
+    rendersWithoutIntegration: true,
+  });
+  assert.deepEqual(errors, []);
+});

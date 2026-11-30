@@ -15,5 +15,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm test
+      # The package ships browser/, so a source edit that was never built must not pass.
+      - name: Check the committed build matches src
+        run: |
+          if [ -n "$(git status --porcelain -- browser/)" ]; then
+            git status --short -- browser/
+            echo "::error::browser/ does not match src/; run npm run build and commit the result"
+            exit 1
+          fi
